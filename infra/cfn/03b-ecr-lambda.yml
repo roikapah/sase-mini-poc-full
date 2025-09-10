@@ -1,0 +1,8 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: ECR repo for Lambda producer image
+Resources:
+  Repo:
+    Type: AWS::ECR::Repository
+    Properties: { RepositoryName: mini-poc/lambda-producer }
+Outputs:
+  RepoUri: { Value: !GetAtt Repo.RepositoryUri, Export: { Name: mini-poc:LambdaProducerRepoUri } }

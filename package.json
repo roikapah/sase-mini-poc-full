@@ -1,0 +1,30 @@
+{
+  "name": "sase-mini-poc",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "clean": "rimraf dist && rimraf --glob \"apps/*/dist\" --glob \"packages/*/dist\"",
+    "lint": "eslint . --ext .ts",
+    "fmt": "prettier --write ."
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.30",
+    "eslint": "^8.57.0",
+    "eslint-config-standard-with-typescript": "^43.0.0",
+    "eslint-plugin-import": "^2.29.1",
+    "eslint-plugin-n": "^16.0.0",
+    "eslint-plugin-promise": "^6.1.1",
+    "prettier": "^3.2.5",
+    "rimraf": "^5.0.5",
+    "ts-node": "^10.9.2",
+    "tsx": "^4.16.2",
+    "typescript": "^5.6.3"
+  },
+  "dependencies": {
+    "@poc/config": "file:packages/config"
+  }
+}

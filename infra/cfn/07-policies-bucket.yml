@@ -1,0 +1,54 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Private S3 bucket for policies with S3 VPC endpoint restricted access
+Parameters: {}
+Resources:
+  S3Endpoint:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: { "Fn::ImportValue": "mini-poc:VpcId" }
+      ServiceName: !Sub "com.amazonaws.${AWS::Region}.s3"
+      VpcEndpointType: Gateway
+      RouteTableIds:
+        - { "Fn::ImportValue": "mini-poc:PrivateRouteTableAId" }
+        - { "Fn::ImportValue": "mini-poc:PrivateRouteTableBId" }
+  PoliciesBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "mini-poc-policies-${AWS::AccountId}-${AWS::Region}"
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration: { Status: Enabled }
+      ObjectLockEnabled: true
+      ObjectLockConfiguration:
+        ObjectLockEnabled: Enabled
+        Rule:
+          DefaultRetention:
+            Mode: COMPLIANCE
+            Days: 30
+      OwnershipControls:
+        Rules: [ { ObjectOwnership: BucketOwnerEnforced } ]
+      Tags:
+        - { Key: Project, Value: mini-poc }
+  PoliciesBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref PoliciesBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AllowAccessFromVPCEOnly
+            Effect: Allow
+            Principal: "*"
+            Action: [ "s3:GetObject", "s3:PutObject", "s3:ListBucket" ]
+            Resource:
+              - !Sub "${PoliciesBucket.Arn}"
+              - !Sub "${PoliciesBucket.Arn}/*"
+            Condition:
+              StringEquals:
+                aws:sourceVpce: !Ref S3Endpoint
+Outputs:
+  PoliciesBucketName: { Value: !Ref PoliciesBucket, Export: { Name: mini-poc:PoliciesBucketName } }
+  S3EndpointId: { Value: !Ref S3Endpoint, Export: { Name: mini-poc:S3EndpointId } }

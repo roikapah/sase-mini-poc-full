@@ -1,0 +1,9 @@
+{
+  "name": "agent",
+  "version": "0.1.0",
+  "private": true,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": { "build": "tsc -b", "start": "node dist/index.js", "dev": "tsx watch src/index.ts" },
+  "dependencies": { "@poc/config": "0.1.0", "@poc/logger": "0.1.0", "aws-iot-device-sdk-v2": "^1.19.7" }
+}

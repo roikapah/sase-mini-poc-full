@@ -1,0 +1,8 @@
+{
+  "name": "@poc/kafka",
+  "version": "0.1.0",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": { "build": "tsc -b" },
+  "dependencies": { "kafkajs": "^2.2.4" }
+}

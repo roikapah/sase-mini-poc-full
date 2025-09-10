@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@poc/config": ["packages/config/src"],
+      "@poc/logger": ["packages/logger/src"],
+      "@poc/kafka": ["packages/kafka/src"]
+    },
+    "outDir": "dist",
+    "module": "commonjs",
+    "target": "es2022",
+    "moduleResolution": "node",
+ 
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "strict": true,
+    "skipLibCheck": true
+  },
+  "include": [
+    "apps/service3-publisher/src",
+    "packages/*"
+  ]
+}

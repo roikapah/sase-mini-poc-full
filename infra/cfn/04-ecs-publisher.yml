@@ -1,0 +1,78 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: ECS Fargate service for service3-publisher
+Parameters:
+  ImageUri: { Type: String }
+  KafkaBrokers: { Type: String, Description: "Comma-separated TLS broker endpoints for MSK" }
+  PolicyBucketName: { Type: String, Description: "S3 bucket name for policies" }
+Resources:
+  Cluster: { Type: AWS::ECS::Cluster, Properties: { ClusterName: mini-poc-ecs } }
+  SGTasks:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: ECS tasks egress
+      VpcId: { "Fn::ImportValue": "mini-poc:VpcId" }
+      SecurityGroupEgress: [ { IpProtocol: -1, CidrIp: 0.0.0.0/0 } ]
+  AttachMSKIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: { "Fn::ImportValue": "mini-poc:SGMSKId" }
+      IpProtocol: tcp
+      FromPort: 9094
+      ToPort: 9094
+      SourceSecurityGroupId: !Ref SGTasks
+  ExecRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: { Version: "2012-10-17", Statement: [ { Effect: Allow, Principal: { Service: ecs-tasks.amazonaws.com }, Action: sts:AssumeRole } ] }
+      ManagedPolicyArns: [ arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy ]
+  TaskRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: { Version: "2012-10-17", Statement: [ { Effect: Allow, Principal: { Service: ecs-tasks.amazonaws.com }, Action: sts:AssumeRole } ] }
+      Policies:
+        - PolicyName: PolicyBucketAccess
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [ "s3:PutObject", "s3:GetObject" ]
+                Resource: !Sub "arn:aws:s3:::${PolicyBucketName}/*"
+              - Effect: Allow
+                Action: [ "s3:ListBucket" ]
+                Resource: !Sub "arn:aws:s3:::${PolicyBucketName}"
+  LogGroup: { Type: AWS::Logs::LogGroup, Properties: { LogGroupName: "/ecs/service3-publisher", RetentionInDays: 14 } }
+  TaskDef:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Cpu: "512"
+      Memory: "1024"
+      RequiresCompatibilities: [ FARGATE ]
+      NetworkMode: awsvpc
+      ExecutionRoleArn: !GetAtt ExecRole.Arn
+      TaskRoleArn: !GetAtt TaskRole.Arn
+      RuntimePlatform: { CpuArchitecture: X86_64, OperatingSystemFamily: LINUX }
+      ContainerDefinitions:
+        - Name: service3-publisher
+          Image: !Ref ImageUri
+          Essential: true
+          LogConfiguration: { LogDriver: awslogs, Options: { awslogs-group: !Ref LogGroup, awslogs-region: !Ref AWS::Region, awslogs-stream-prefix: publisher } }
+          Environment:
+            - { Name: AWS_REGION, Value: !Ref AWS::Region }
+            - { Name: KAFKA_BROKERS, Value: !Ref KafkaBrokers }
+            - { Name: KAFKA_TOPIC,  Value: "policy.publish" }
+            - { Name: KAFKA_BUILD_TOPIC,  Value: "policy.build" }
+            - { Name: POLICY_BUCKET, Value: !Ref PolicyBucketName }
+  Service:
+    Type: AWS::ECS::Service
+    DependsOn: AttachMSKIngress
+    Properties:
+      Cluster: !Ref Cluster
+      LaunchType: FARGATE
+      DesiredCount: 1
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          AssignPublicIp: DISABLED
+          SecurityGroups: [ !Ref SGTasks ]
+          Subnets: { "Fn::Split": [ ",", { "Fn::ImportValue": "mini-poc:PrivateSubnets" } ] }
+      TaskDefinition: !Ref TaskDef
+Outputs: { ClusterName: { Value: !Ref Cluster } }

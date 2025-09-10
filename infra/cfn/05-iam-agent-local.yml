@@ -1,0 +1,15 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: IAM policy for local agent to connect & subscribe to IoT Core (WebSocket SigV4)
+Resources:
+  PolicyForLocalAgent:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: mini-poc-agent-iot
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action: [ iot:Connect, iot:Subscribe, iot:Receive ]
+            Resource: "*"
+            Condition: { ForAnyValue:StringEquals: { iot:topicFilter: "GroupA" } }
+Outputs: { ManagedPolicyArn: { Value: !Ref PolicyForLocalAgent } }

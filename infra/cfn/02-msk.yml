@@ -1,0 +1,40 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: MSK cluster for mini-poc
+Parameters:
+  KafkaVersion:
+    Type: String
+    Default: "3.6.0"
+Resources:
+  SGMSK:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Allow Kafka TLS within VPC
+      VpcId: { "Fn::ImportValue": "mini-poc:VpcId" }
+  MSKCluster:
+    Type: AWS::MSK::Cluster
+    Properties:
+      ClusterName: mini-poc-msk
+      KafkaVersion: !Ref KafkaVersion
+      NumberOfBrokerNodes: 2
+      BrokerNodeGroupInfo:
+        BrokerAZDistribution: DEFAULT
+        ClientSubnets: { "Fn::Split": [ ",", { "Fn::ImportValue": "mini-poc:PrivateSubnets" } ] }
+        InstanceType: kafka.t3.small
+        SecurityGroups: [ !Ref SGMSK ]
+      EncryptionInfo:
+        EncryptionInTransit:
+          ClientBroker: TLS
+          InCluster: true
+      ClientAuthentication:
+        Unauthenticated:
+          Enabled: true
+Outputs:
+  SGMSKId:
+    Value: !Ref SGMSK
+    Export:
+      Name: mini-poc:SGMSKId
+  MSKClusterArn:
+    Description: ARN of the MSK cluster
+    Value: !GetAtt MSKCluster.Arn
+    Export:
+      Name: mini-poc:MSKClusterArn

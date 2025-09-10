@@ -1,0 +1,19 @@
+{
+  "name": "service3-publisher",
+  "version": "0.1.0",
+  "private": true,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -b",
+    "start": "node dist/index.js",
+    "dev": "tsx watch src/index.ts"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.644.0",
+    "@poc/config": "0.1.0",
+    "@poc/kafka": "0.1.0",
+    "@poc/logger": "0.1.0",
+    "kafkajs": "^2.2.4"
+  }
+}

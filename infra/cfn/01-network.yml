@@ -1,0 +1,44 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: VPC for MSK + ECS (2 AZ)
+Parameters:
+  VpcCidr: { Type: String, Default: 10.0.0.0/16 }
+Resources:
+  VPC:
+    Type: AWS::EC2::VPC
+    Properties: { CidrBlock: !Ref VpcCidr, EnableDnsHostnames: true, EnableDnsSupport: true, Tags: [{ Key: Name, Value: mini-poc-vpc }] }
+  IGW: { Type: AWS::EC2::InternetGateway }
+  IGWAttach:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties: { InternetGatewayId: !Ref IGW, VpcId: !Ref VPC }
+  PublicSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties: { VpcId: !Ref VPC, AvailabilityZone: !Select [0, !GetAZs ""], CidrBlock: 10.0.0.0/24, MapPublicIpOnLaunch: true, Tags: [{ Key: Name, Value: mini-poc-public-a }] }
+  PublicSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties: { VpcId: !Ref VPC, AvailabilityZone: !Select [1, !GetAZs ""], CidrBlock: 10.0.1.0/24, MapPublicIpOnLaunch: true, Tags: [{ Key: Name, Value: mini-poc-public-b }] }
+  PrivateSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties: { VpcId: !Ref VPC, AvailabilityZone: !Select [0, !GetAZs ""], CidrBlock: 10.0.10.0/24, Tags: [{ Key: Name, Value: mini-poc-private-a }] }
+  PrivateSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties: { VpcId: !Ref VPC, AvailabilityZone: !Select [1, !GetAZs ""], CidrBlock: 10.0.11.0/24, Tags: [{ Key: Name, Value: mini-poc-private-b }] }
+  PubRouteTable: { Type: AWS::EC2::RouteTable, Properties: { VpcId: !Ref VPC } }
+  PubRoute: { Type: AWS::EC2::Route, Properties: { RouteTableId: !Ref PubRouteTable, DestinationCidrBlock: 0.0.0.0/0, GatewayId: !Ref IGW } }
+  PubAssocA: { Type: AWS::EC2::SubnetRouteTableAssociation, Properties: { SubnetId: !Ref PublicSubnetA, RouteTableId: !Ref PubRouteTable } }
+  PubAssocB: { Type: AWS::EC2::SubnetRouteTableAssociation, Properties: { SubnetId: !Ref PublicSubnetB, RouteTableId: !Ref PubRouteTable } }
+  EIPA: { Type: AWS::EC2::EIP, Properties: { Domain: vpc } }
+  EIPB: { Type: AWS::EC2::EIP, Properties: { Domain: vpc } }
+  NatGwA: { Type: AWS::EC2::NatGateway, Properties: { AllocationId: !GetAtt EIPA.AllocationId, SubnetId: !Ref PublicSubnetA } }
+  NatGwB: { Type: AWS::EC2::NatGateway, Properties: { AllocationId: !GetAtt EIPB.AllocationId, SubnetId: !Ref PublicSubnetB } }
+  PrivRouteTableA: { Type: AWS::EC2::RouteTable, Properties: { VpcId: !Ref VPC } }
+  PrivRouteTableB: { Type: AWS::EC2::RouteTable, Properties: { VpcId: !Ref VPC } }
+  PrivRouteA: { Type: AWS::EC2::Route, Properties: { RouteTableId: !Ref PrivRouteTableA, DestinationCidrBlock: 0.0.0.0/0, NatGatewayId: !Ref NatGwA } }
+  PrivRouteB: { Type: AWS::EC2::Route, Properties: { RouteTableId: !Ref PrivRouteTableB, DestinationCidrBlock: 0.0.0.0/0, NatGatewayId: !Ref NatGwB } }
+  PrivAssocA: { Type: AWS::EC2::SubnetRouteTableAssociation, Properties: { SubnetId: !Ref PrivateSubnetA, RouteTableId: !Ref PrivRouteTableA } }
+  PrivAssocB: { Type: AWS::EC2::SubnetRouteTableAssociation, Properties: { SubnetId: !Ref PrivateSubnetB, RouteTableId: !Ref PrivRouteTableB } }
+Outputs:
+  VpcId: { Value: !Ref VPC, Export: { Name: mini-poc:VpcId } }
+  PublicSubnets: { Value: !Join [",", [!Ref PublicSubnetA, !Ref PublicSubnetB]], Export: { Name: mini-poc:PublicSubnets } }
+  PrivateSubnets: { Value: !Join [",", [!Ref PrivateSubnetA, !Ref PrivateSubnetB]], Export: { Name: mini-poc:PrivateSubnets } }
+  PrivateRouteTableAId: { Value: !Ref PrivRouteTableA, Export: { Name: mini-poc:PrivateRouteTableAId } }
+  PrivateRouteTableBId: { Value: !Ref PrivRouteTableB, Export: { Name: mini-poc:PrivateRouteTableBId } }

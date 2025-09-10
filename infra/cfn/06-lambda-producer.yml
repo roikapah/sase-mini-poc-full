@@ -1,0 +1,59 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Lambda in VPC (container image) + API Gateway HTTP API to produce to MSK
+Parameters:
+  ImageUri: { Type: String }
+  KafkaBrokers: { Type: String, Description: "Comma-separated TLS broker endpoints for MSK" }
+Resources:
+  SGLambda:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Lambda access to MSK brokers
+      VpcId: { "Fn::ImportValue": "mini-poc:VpcId" }
+  AllowLambdaToMSK:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: { "Fn::ImportValue": "mini-poc:SGMSKId" }
+      IpProtocol: tcp
+      FromPort: 9094
+      ToPort: 9094
+      SourceSecurityGroupId: !Ref SGLambda
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument: { Version: "2012-10-17", Statement: [ { Effect: Allow, Principal: { Service: lambda.amazonaws.com }, Action: sts:AssumeRole } ] }
+      ManagedPolicyArns: [ arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole ]
+  Func:
+    Type: AWS::Lambda::Function
+    Properties:
+      PackageType: Image
+      Code: { ImageUri: !Ref ImageUri }
+      Role: !GetAtt Role.Arn
+      Timeout: 15
+      VpcConfig:
+        SecurityGroupIds: [ !Ref SGLambda ]
+        SubnetIds: { "Fn::Split": [ ",", { "Fn::ImportValue": "mini-poc:PrivateSubnets" } ] }
+      Environment:
+        Variables:
+          KAFKA_BROKERS: !Ref KafkaBrokers
+          KAFKA_TOPIC: "policy.build"
+  Api: { Type: AWS::ApiGatewayV2::Api, Properties: { Name: mini-poc-producer, ProtocolType: HTTP } }
+  Integration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref Api
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !Sub "arn:aws:apigateway:${AWS::Region}:lambda:path/2015-03-31/functions/${Func.Arn}/invocations"
+      PayloadFormatVersion: "2.0"
+  Route:
+    Type: AWS::ApiGatewayV2::Route
+    Properties: { ApiId: !Ref Api, RouteKey: "POST /produce", Target: !Join [ "/", [ "integrations", !Ref Integration ] ] }
+  Stage: { Type: AWS::ApiGatewayV2::Stage, Properties: { ApiId: !Ref Api, StageName: "$default", AutoDeploy: true } }
+  InvokePerm:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Func
+      Action: lambda:InvokeFunction
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub "arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/*/*/produce"
+Outputs:
+  ApiEndpoint: { Value: !Sub "https://${Api}.execute-api.${AWS::Region}.amazonaws.com/produce", Export: { Name: mini-poc:ProducerApiEndpoint } }

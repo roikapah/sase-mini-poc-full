@@ -1,0 +1,8 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: ECR repo for service3-publisher
+Resources:
+  Repo:
+    Type: AWS::ECR::Repository
+    Properties: { RepositoryName: mini-poc/service3-publisher }
+Outputs:
+  RepoUri: { Value: !GetAtt Repo.RepositoryUri, Export: { Name: mini-poc:PublisherRepoUri } }
